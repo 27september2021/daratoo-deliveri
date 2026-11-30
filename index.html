@@ -377,7 +377,14 @@
   <!-- Main App Logic + Non-blocking Firebase Sync -->
   <script type="module">
     // بۆ بینینی زیندووی شۆفێر: ڕێکخستنی Firebase لێرە دابنێ (ڕێنمایی لە README)
-    const FIREBASE_CONFIG = null;
+   const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAx7mz8OdkTsSk7UBX-e16RI2pEBXsRSOQ",
+  authDomain: "daratw-5375c.firebaseapp.com",
+  projectId: "daratw-5375c",
+  storageBucket: "daratw-5375c.firebasestorage.app",
+  messagingSenderId: "115186166826",
+  appId: "1:115186166826:web:2e1157c6d31a33a5d12753"
+};
 
     let initializeApp, getAuth, signInAnonymously, onAuthStateChanged;
     let getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection;
