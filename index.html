@@ -387,11 +387,14 @@
 };
 
     let initializeApp, getAuth, signInAnonymously, onAuthStateChanged;
+    let signInWithEmailAndPassword, signOut;
     let getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection;
 
     // Daratoo, Erbil Center Coordinates
     const DARATOO_CENTER = [36.1435, 44.0345];
     const ADMIN_PASSWORD_HASH = "23034e425e694223a0488288223a4e3aaa5a38aed6193f5ae3e16bf8bdb9ab17";
+    // ئیمەیلی بەڕێوەبەر لە Firebase Authentication (دەبێت وەک ئەوەی ناو Rules بێت)
+    const ADMIN_EMAIL = "admin@daratw-5375c.firebaseapp.com";
     const LAST_LINK_KEY = "daratoo_last_link_v1";
     const LOCAL_STOPS_KEY = "daratoo_stops_cache_v2";
     const ADMIN_SESSION_KEY = "daratoo_admin_unlocked_v2";
@@ -610,13 +613,16 @@
           import(base + "firebase-firestore.js")
         ]);
         ({ initializeApp } = a);
-        ({ getAuth, signInAnonymously, onAuthStateChanged } = b);
+        ({ getAuth, signInAnonymously, onAuthStateChanged, signInWithEmailAndPassword, signOut } = b);
         ({ getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } = c);
 
         const app = initializeApp(FIREBASE_CONFIG);
         auth = getAuth(app);
         db = getFirestore(app);
-        await signInAnonymously(auth);
+        await auth.authStateReady();
+        // دانیشتنی کۆنی بەڕێوەبەر بەبێ قوفڵی کراوە نامێنێتەوە
+        if (auth.currentUser && !auth.currentUser.isAnonymous && !isAdmin) await signOut(auth);
+        if (!auth.currentUser) await signInAnonymously(auth);
 
         onAuthStateChanged(auth, (user) => {
           fbUser = user;
@@ -625,7 +631,7 @@
             badge.textContent = "زیندوو ●";
             badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
             subscribeRealtimeStops();
-            subscribeRealtimeDriver();
+            refreshDriverSubscription();
             sendDriverLocation(true);
           }
         });
@@ -637,11 +643,13 @@
     }
 
     let hadRemoteStops = false;
+    let unsubscribeStops = null;
 
     function subscribeRealtimeStops() {
       if (!db || !fbUser) return;
       const stopsCol = collection(db, "artifacts", appId, "public", "data", "daratoo_stops_v2");
-      onSnapshot(
+      if (unsubscribeStops) unsubscribeStops();
+      unsubscribeStops = onSnapshot(
         stopsCol,
         (snapshot) => {
           if (!snapshot.empty) {
@@ -670,16 +678,31 @@
       );
     }
 
-    function subscribeRealtimeDriver() {
-      if (!db || !fbUser) return;
+    let unsubscribeDriver = null;
+
+    // شوێنی شۆفێر تەنها کاتێک وەردەگیرێت کە بەڕێوەبەر چووبێتە ژوورەوە
+    function refreshDriverSubscription() {
+      if (unsubscribeDriver) {
+        unsubscribeDriver();
+        unsubscribeDriver = null;
+      }
+      liveDriverData = null;
+      renderDriverOnAdminMap();
+      if (!isAdmin || !db || !fbUser) return;
+
       const driverDoc = doc(db, "artifacts", appId, "public", "data", "daratoo_tracking_v2", "live_driver");
-      onSnapshot(
+      unsubscribeDriver = onSnapshot(
         driverDoc,
         (snap) => {
           liveDriverData = snap.exists() ? snap.data() : null;
           renderDriverOnAdminMap();
         },
-        (error) => console.warn("Driver snapshot warning:", error)
+        (error) => {
+          console.warn("Driver snapshot warning:", error);
+          liveDriverData = null;
+          renderDriverOnAdminMap();
+          document.getElementById("admin-radar-text").textContent = "ڕێگە نەدرا: بە وشەی نهێنی هەژماری Firebase بچۆ ژوورەوە";
+        }
       );
     }
 
@@ -734,6 +757,7 @@
         const meta = CATEGORY_META[stop.category] || CATEGORY_META.lab;
         const isDone = stop.status === "done";
         const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`;
+        const wazeUrl = `https://waze.com/ul?ll=${stop.lat}%2C${stop.lng}&navigate=yes`;
 
         const marker = L.marker([stop.lat, stop.lng], {
           icon: buildPinSvg(stop)
@@ -760,9 +784,14 @@
             ${stop.notes ? `<p class="text-xs text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-100">${escapeHtml(stop.notes)}</p>` : ""}
 
             <div class="flex flex-col gap-1.5 pt-1">
-              <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="w-full bg-blue-600 hover:bg-blue-700 !text-white font-extrabold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 no-underline shadow-xs">
-                <span>🧭 ڕێگا لە Google Maps</span>
-              </a>
+              <div class="grid grid-cols-2 gap-1.5">
+                <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 hover:bg-blue-700 !text-white font-extrabold text-xs py-2.5 px-2 rounded-xl flex items-center justify-center gap-1 no-underline shadow-xs">
+                  <span>🧭 Google Maps</span>
+                </a>
+                <a href="${wazeUrl}" target="_blank" rel="noopener noreferrer" class="bg-sky-400 hover:bg-sky-500 !text-slate-950 font-extrabold text-xs py-2.5 px-2 rounded-xl flex items-center justify-center gap-1 no-underline shadow-xs">
+                  <span>🚗 Waze</span>
+                </a>
+              </div>
               <button type="button" onclick="toggleStopCompletion('${stop.id}')" class="w-full ${isDone ? "bg-slate-200 text-slate-800" : "bg-emerald-600 text-white"} font-extrabold text-xs py-2 px-3 rounded-xl">
                 ${isDone ? "گەڕاندنەوە بۆ ماوە" : "✅ گەیشتم / وەرگیرا"}
               </button>
@@ -812,6 +841,7 @@
           const meta = CATEGORY_META[stop.category] || CATEGORY_META.lab;
           const isDone = stop.status === "done";
           const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`;
+          const wazeUrl = `https://waze.com/ul?ll=${stop.lat}%2C${stop.lng}&navigate=yes`;
 
           return `
             <div class="rounded-2xl border ${isDone ? "bg-emerald-50/70 border-emerald-200" : "bg-slate-50 border-slate-200"} p-3 space-y-2.5">
@@ -839,11 +869,14 @@
               </div>
 
               <!-- One-Tap Actions -->
-              <div class="flex items-center gap-2">
-                <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-blue-600 hover:bg-blue-700 active:scale-98 !text-white font-extrabold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 no-underline shadow-xs">
-                  <span>🧭 ڕێگا (Google Maps)</span>
+              <div class="grid grid-cols-2 gap-2">
+                <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 hover:bg-blue-700 active:scale-98 !text-white font-extrabold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 no-underline shadow-xs">
+                  <span>🧭 Google Maps</span>
                 </a>
-                <button type="button" onclick="toggleStopCompletion('${stop.id}')" class="px-3 py-2.5 rounded-xl text-xs font-extrabold ${isDone ? "bg-slate-200 text-slate-800" : "bg-emerald-600 hover:bg-emerald-700 text-white"} active:scale-98">
+                <a href="${wazeUrl}" target="_blank" rel="noopener noreferrer" class="bg-sky-400 hover:bg-sky-500 active:scale-98 !text-slate-950 font-extrabold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 no-underline shadow-xs">
+                  <span>🚗 Waze</span>
+                </a>
+                <button type="button" onclick="toggleStopCompletion('${stop.id}')" class="col-span-2 px-3 py-2.5 rounded-xl text-xs font-extrabold ${isDone ? "bg-slate-200 text-slate-800" : "bg-emerald-600 hover:bg-emerald-700 text-white"} active:scale-98">
                   ${isDone ? "ماوە" : "✅ گەیشتم / وەرگیرا"}
                 </button>
               </div>
@@ -958,7 +991,7 @@
     }
 
     async function sendDriverLocation(force) {
-      if (isAdmin || !firebaseReady || !db || !fbUser || !lastFix) return;
+      if (isAdmin || !firebaseReady || !db || !fbUser || !fbUser.isAnonymous || !lastFix) return;
       if (Date.now() - lastFix.time > 60000) return;
       if (!force && Date.now() - lastSentAt < 8000) return;
       lastSentAt = Date.now();
@@ -1019,7 +1052,7 @@
       }
     }
 
-    // دوای گەڕانەوە لە Google Maps، GPS دووبارە دەست پێ دەکاتەوە
+    // دوای گەڕانەوە لە Google Maps یان Waze، GPS دووبارە دەست پێ دەکاتەوە
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible" && !isAdmin) {
         lowAccuracyMode = false;
@@ -1045,7 +1078,7 @@
       const text = document.getElementById("admin-radar-text");
       const focusBtn = document.getElementById("focus-driver-btn");
 
-      if (!liveDriverData || !liveDriverData.isActive || !liveDriverData.lat || !liveDriverData.lng) {
+      if (!isAdmin || !liveDriverData || !liveDriverData.isActive || !liveDriverData.lat || !liveDriverData.lng) {
         if (driverMarker) {
           map.removeLayer(driverMarker);
           driverMarker = null;
@@ -1093,7 +1126,7 @@
     }
 
     window.focusOnLiveDriver = function () {
-      if (!liveDriverData || !liveDriverData.lat) return;
+      if (!isAdmin || !liveDriverData || !liveDriverData.lat) return;
       map.flyTo([liveDriverData.lat, liveDriverData.lng], 17, { duration: 0.8 });
     };
 
@@ -1126,15 +1159,22 @@
 
       renderMarkers();
       renderStopsList();
+      refreshDriverSubscription();
     }
 
-    window.handleAdminButtonClick = function () {
+    window.handleAdminButtonClick = async function () {
       if (isAdmin) {
         isAdmin = false;
         sessionStorage.removeItem(ADMIN_SESSION_KEY);
         applyRoleInterface();
-        startDriverAutoGPS(false);
         showToast("بەشی بەڕێوەبەر قوفڵ درا");
+        if (auth && auth.currentUser && !auth.currentUser.isAnonymous) {
+          try {
+            await signOut(auth);
+            await signInAnonymously(auth);
+          } catch (_) {}
+        }
+        startDriverAutoGPS(false);
       } else {
         document.getElementById("admin-pass-input").value = "";
         document.getElementById("admin-pass-error").classList.add("hidden");
@@ -1157,7 +1197,14 @@
       const digest = window.crypto?.subtle
         ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(inputVal))), (b) => b.toString(16).padStart(2, "0")).join("")
         : "";
-      if (digest === ADMIN_PASSWORD_HASH) {
+      let cloudAdmin = false;
+      if (auth) {
+        try {
+          await signInWithEmailAndPassword(auth, ADMIN_EMAIL, inputVal);
+          cloudAdmin = true;
+        } catch (_) {}
+      }
+      if (cloudAdmin || digest === ADMIN_PASSWORD_HASH) {
         isAdmin = true;
         sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
         stopDriverAutoGPS();
