@@ -1,10 +1,9 @@
-const APP = "delivery-app-v1";
+const APP = "delivery-app-v2";
 const TILES = "delivery-tiles-v1";
 const MAX_TILES = 600;
 const LOCAL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 const CORS_LIBS = ["https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"];
-const TAILWIND = "https://cdn.tailwindcss.com/";
-const LIB_HOSTS = ["unpkg.com", "cdn.tailwindcss.com", "fonts.googleapis.com", "fonts.gstatic.com", "www.gstatic.com"];
+const LIB_HOSTS = ["unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com", "www.gstatic.com"];
 const TILE_HOSTS = /(tile\.openstreetmap\.org|basemaps\.cartocdn\.com|server\.arcgisonline\.com)$/;
 
 self.addEventListener("install", (e) => {
@@ -12,7 +11,6 @@ self.addEventListener("install", (e) => {
     const cache = await caches.open(APP);
     await cache.addAll(LOCAL);
     await Promise.allSettled(CORS_LIBS.map((u) => cache.add(u)));
-    await Promise.allSettled([fetch(TAILWIND, { mode: "no-cors" }).then((r) => cache.put(TAILWIND, r))]);
     await self.skipWaiting();
   })());
 });

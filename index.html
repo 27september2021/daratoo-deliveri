@@ -5,15 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>نەخشەی دلیڤەری دارەتوو</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <meta name="theme-color" content="#2563eb" />
+  <meta name="theme-color" content="#4f46e5" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="دلیڤەری" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="icon" href="icon-192.png" />
 
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("daratoo_theme"); } catch (_) {}
+      if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
 
   <!-- Leaflet Map CSS & JS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
@@ -25,354 +31,224 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <style>
-    * {
-      font-family: 'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-      box-sizing: border-box;
-    }
+    :root{--bg:#eef1f6;--surface:#fff;--soft:#f3f5f9;--line:#e3e7ee;--text:#101828;--muted:#667085;--primary:#4f46e5;--on-primary:#fff;--tint:#eef0ff;--ok:#059669;--ok-tint:#e7f7f0;--warn:#b45309;--warn-tint:#fff4e0;--danger:#e11d48;--shadow:0 8px 28px rgba(16,24,40,.16)}
+    :root[data-theme="dark"]{--bg:#0b0f17;--surface:#151b26;--soft:#1e2633;--line:#2b3443;--text:#f2f4f7;--muted:#98a2b3;--primary:#818cf8;--on-primary:#0b0f17;--tint:#252a4a;--ok:#34d399;--ok-tint:#10332a;--warn:#fbbf24;--warn-tint:#3a2c0d;--danger:#fb7185;--shadow:0 8px 28px rgba(0,0,0,.5);color-scheme:dark}
+    *{font-family:'Vazirmatn',system-ui,sans-serif;box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+    html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);user-select:none}
+    input,textarea{user-select:text}
+    button{border:0;background:none;color:inherit;cursor:pointer;font-size:inherit}
+    button:active,.btn:active{transform:scale(.97)}
+    button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+    .hidden{display:none!important}
+    .ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    #map{position:fixed;inset:0;z-index:1;background:var(--bg)}
+    :root[data-theme="dark"] #map.street .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9)}
 
-    html, body {
-      height: 100%;
-      width: 100%;
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      background-color: #f1f5f9;
-    }
+    .surface{background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+    #top{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;z-index:1000;display:flex;flex-direction:column;gap:8px;max-width:520px;margin:0 auto;pointer-events:none}
+    #top>*{pointer-events:auto}
+    .topbar{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:18px}
+    .logo{width:36px;height:36px;border-radius:12px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center}
+    .titles{flex:1;min-width:0}
+    h1{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .sub{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);font-weight:600}
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+    .dot.ok{background:var(--ok)}.dot.warn{background:#f59e0b}.dot.wait{background:var(--primary);animation:blink 1s infinite alternate}
+    @keyframes blink{to{opacity:.25}}
+    .iconbtn{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--soft)}
+    .banner{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:14px;font-size:12px;font-weight:700;line-height:1.7}
+    .banner span.msg{flex:1}
+    .banner.warn{background:var(--warn-tint);color:var(--warn);box-shadow:var(--shadow)}
+    .pillbtn{background:var(--primary);color:var(--on-primary);font-size:12px;font-weight:800;padding:6px 12px;border-radius:10px;flex:none}
 
-    #map {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 1;
-      background-color: #e2e8f0;
-      background-image: linear-gradient(#cbd5e1 1px, transparent 1px), linear-gradient(90deg, #cbd5e1 1px, transparent 1px);
-      background-size: 48px 48px;
-    }
+    #fabs{position:fixed;left:12px;top:42%;transform:translateY(-50%);z-index:999;display:flex;flex-direction:column;gap:9px}
+    .fab{width:46px;height:46px;border-radius:15px;display:grid;place-items:center}
+    .fab.add{background:var(--primary);color:var(--on-primary);border-color:transparent}
 
-    .leaflet-popup-content-wrapper {
-      border-radius: 18px;
-      padding: 2px;
-      box-shadow: 0 12px 28px -5px rgba(15, 23, 42, 0.22);
-      direction: rtl;
-      text-align: right;
-    }
+    .sheet{position:fixed;bottom:0;left:0;right:0;max-width:540px;margin:0 auto;z-index:1000;border-radius:24px 24px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+    #bottom-drawer{display:flex;flex-direction:column;max-height:74vh}
+    .grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 10px}
+    .head{padding:9px 16px 12px;cursor:pointer}
+    .row{display:flex;align-items:center;gap:8px}
+    .between{justify-content:space-between}
+    .head b{font-size:15px;font-weight:800}
+    .muted{color:var(--muted);font-size:12px;font-weight:600}
+    .link{color:var(--primary);font-size:12px;font-weight:800}
+    .progress{height:6px;background:var(--soft);border-radius:9px;overflow:hidden;margin-top:8px}
+    .progress i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+    #next-stop{margin:0 16px 14px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:var(--tint);text-align:right}
+    #drawer-body{overflow-y:auto;padding:0 16px 18px;flex:1;min-height:0}
+    .field{width:100%;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:13px;padding:11px 13px;font-size:16px;outline:none}
+    .field:focus{border-color:var(--primary)}
+    .segment{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);border-radius:13px;padding:4px;margin:10px 0 4px}
+    .sfilter-btn{padding:7px;border-radius:10px;font-size:12px;font-weight:700;color:var(--muted)}
+    .sfilter-btn.active{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+    .item{width:100%;display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--line);text-align:right}
+    .item:last-child{border-bottom:0}
+    .badge{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--tint);color:var(--primary)}
+    .done .badge{background:var(--ok-tint);color:var(--ok)}
+    .grow{flex:1;min-width:0;display:block}
+    .name{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .done .name{color:var(--muted)}
+    .grow small{display:block;font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .dist{font-size:12px;font-weight:800;color:var(--muted);flex:none}
+    .empty{text-align:center;padding:28px 10px}
 
-    .leaflet-popup-content {
-      margin: 12px 14px;
-      line-height: 1.5;
-      min-width: 225px;
-    }
+    #stop-card{z-index:1001;padding:10px 16px calc(16px + env(safe-area-inset-bottom));max-height:70vh;overflow-y:auto;animation:up .22s ease-out}
+    @keyframes up{from{transform:translateY(40%);opacity:0}}
+    #stop-card h2{font-size:18px;font-weight:800;line-height:1.6;overflow-wrap:anywhere}
+    .note{background:var(--soft);border-radius:12px;padding:9px 12px;font-size:13px;margin-top:8px;overflow-wrap:anywhere}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+    .btn{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:10px;border-radius:15px;font-size:14px;font-weight:800;text-decoration:none;width:100%}
+    .btn.primary{background:var(--primary);color:var(--on-primary)}
+    .btn.waze{background:#33ccff;color:#06202b}
+    .btn.ok{background:#047857;color:#fff;margin-top:8px}
+    .btn.soft{background:var(--soft);color:var(--text)}
+    .btn.stack{margin-top:8px}
+    .btn.danger{background:var(--soft);color:var(--danger)}
 
-    .leaflet-container a.leaflet-popup-close-button {
-      left: 10px;
-      right: auto;
-      top: 10px;
-      font-size: 20px;
-      color: #64748b;
-    }
+    .overlay{position:fixed;inset:0;z-index:1200;display:none;align-items:flex-end;justify-content:center;background:rgba(5,10,20,.55)}
+    .overlay.flex{display:flex}
+    .panel{background:var(--surface);width:100%;max-width:440px;border-radius:24px 24px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;display:flex;flex-direction:column;gap:11px}
+    .overlay.middle{align-items:center;padding:16px}.overlay.middle .panel{border-radius:24px}
+    .panel h2,.panel h3{font-size:16px;font-weight:800}
+    .panel p,.panel label{font-size:12px;line-height:1.8}
+    .panel label.title{display:block;font-weight:700;margin-bottom:4px}
+    .close{width:34px;height:34px;border-radius:11px;background:var(--soft)}
+    .cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .cats input{position:absolute;opacity:0}
+    .cats span{display:block;text-align:center;border:1.5px solid var(--line);border-radius:13px;padding:9px;font-weight:800;cursor:pointer}
+    .cats input:checked+span{border-color:var(--primary);background:var(--tint);color:var(--primary)}
+    .menu-item{display:flex;align-items:center;gap:12px;width:100%;padding:13px;border-radius:14px;background:var(--soft);font-size:14px;font-weight:700;text-align:right}
+    .error{color:var(--danger);text-align:center;font-weight:700}
+    #confirm-yes-btn{background:#e11d48;color:#fff}
 
-    .courier-marker-box {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .courier-pulse-ring {
-      position: absolute;
-      top: 2px;
-      width: 42px;
-      height: 42px;
-      border-radius: 9999px;
-      background: rgba(6, 182, 212, 0.35);
-      animation: radarPulse 1.8s infinite ease-out;
-    }
-
-    @keyframes radarPulse {
-      0% { transform: scale(0.85); opacity: 0.9; }
-      100% { transform: scale(2.1); opacity: 0; }
-    }
-
-    .self-gps-dot {
-      width: 16px;
-      height: 16px;
-      background: #2563eb;
-      border: 3px solid #ffffff;
-      border-radius: 50%;
-      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25);
-    }
-
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #toast{position:fixed;top:calc(124px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:1500;width:max-content;max-width:90vw;background:#101828;color:#fff;border:1px solid #344054;padding:10px 16px;border-radius:14px;font-size:12px;font-weight:700;text-align:center;box-shadow:var(--shadow)}
+    #clipboard-buffer{position:fixed;top:-400px;opacity:0;pointer-events:none}
+    .self-gps-dot{width:16px;height:16px;background:#2563eb;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px rgba(37,99,235,.25)}
+    .courier{display:flex;flex-direction:column;align-items:center;gap:3px}
+    .courier .core{width:40px;height:40px;border-radius:50%;background:#101828;color:#67e8f9;border:2px solid #22d3ee;display:grid;place-items:center;box-shadow:0 0 0 7px rgba(34,211,238,.25)}
+    .courier em{font-style:normal;background:#101828;color:#fff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;white-space:nowrap}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
   </style>
 </head>
-<body class="select-none text-slate-900">
+<body>
 
-  <!-- Toast Banner -->
-  <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-[1500] hidden items-center gap-2 bg-slate-900/95 text-white px-4 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-bold max-w-[92vw] text-center">
-    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
-    <span id="toast-msg">ئامادەیە</span>
+  <div id="toast" class="hidden"><span id="toast-msg">ئامادەیە</span></div>
+
+  <div id="top">
+    <header class="topbar surface">
+      <div class="logo"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></div>
+      <div class="titles">
+        <h1>دلیڤەری دارەتوو</h1>
+        <div class="sub"><span id="driver-gps-dot" class="dot"></span><span id="role-subtitle">شۆفێر</span><span>•</span><span id="sync-badge">ئامادە</span></div>
+      </div>
+      <button type="button" class="iconbtn" onclick="openMenu()" aria-label="مێنیو"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></button>
+    </header>
+    <div id="driver-gps-bar">
+      <div id="driver-gps-box" class="banner warn hidden">
+        <span id="driver-gps-text" class="msg"></span>
+        <button type="button" id="manual-gps-btn" class="pillbtn" onclick="startDriverAutoGPS(true)">چالاککردن</button>
+      </div>
+    </div>
+    <div id="admin-live-bar" class="hidden">
+      <div class="banner surface">
+        <span id="admin-radar-dot" class="dot"></span>
+        <span id="admin-radar-text" class="msg">چاوەڕوانی شوێنی زیندووی شۆفێر...</span>
+        <button type="button" id="focus-driver-btn" class="pillbtn hidden" onclick="focusOnLiveDriver()">بینینی شۆفێر</button>
+      </div>
+    </div>
   </div>
 
-  <!-- Top Header Panel -->
-  <header class="fixed top-2.5 left-2.5 right-2.5 z-[1000] bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-slate-200/90 overflow-hidden">
-    <!-- Top Row -->
-    <div class="px-3 py-2.5 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-        </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <h1 class="text-sm font-extrabold text-slate-900 truncate">دلیڤەری دارەتوو</h1>
-            <span id="sync-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">ئامادە</span>
-          </div>
-          <p id="role-subtitle" class="text-[11px] text-slate-500 truncate">دۆخی شۆفێر • کلیک لە هەر شوێنێک بکە بۆ ڕێگا</p>
-        </div>
-      </div>
+  <div id="map" class="street"></div>
 
-      <div class="flex items-center gap-1.5 shrink-0">
-        <!-- Share Button -->
-        <button type="button" onclick="openShareModal()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-extrabold px-2.5 py-2 rounded-xl flex items-center gap-1 shadow-xs transition">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-          <span>ناردن</span>
-        </button>
-
-        <!-- Admin Lock / Unlock Button -->
-        <button type="button" id="admin-toggle-btn" onclick="handleAdminButtonClick()" class="bg-slate-800 hover:bg-slate-900 active:scale-95 text-white text-xs font-extrabold px-2.5 py-2 rounded-xl flex items-center gap-1 shadow-xs transition">
-          <svg id="admin-lock-icon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <span id="admin-btn-label">بەڕێوەبەر</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Driver Auto-GPS Bar (Visible when NOT Admin) -->
-    <div id="driver-gps-bar" class="px-3 pb-2.5 pt-0.5">
-      <div id="driver-gps-box" class="flex items-center justify-between gap-2 bg-cyan-50 border border-cyan-200 px-3 py-2 rounded-xl">
-        <div class="flex items-center gap-2 min-w-0">
-          <span id="driver-gps-dot" class="w-2.5 h-2.5 rounded-full bg-cyan-600 animate-ping shrink-0"></span>
-          <span id="driver-gps-text" class="text-[11px] font-extrabold text-cyan-950 truncate">خەریکی ناردنی شوێنی ئێستاتم بە شێوەی زیندوو...</span>
-        </div>
-        <button type="button" id="manual-gps-btn" onclick="startDriverAutoGPS(true)" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg shrink-0 shadow-xs">
-          چالاککردنی شوێن
-        </button>
-      </div>
-    </div>
-
-    <!-- Admin Live Radar Bar (Visible ONLY when Admin is unlocked) -->
-    <div id="admin-live-bar" class="hidden px-3 pb-2.5 pt-0.5 bg-amber-50/70">
-      <div class="flex items-center justify-between gap-2 bg-white border border-amber-200 px-3 py-2 rounded-xl">
-        <div class="flex items-center gap-2 min-w-0">
-          <span id="admin-radar-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0"></span>
-          <span id="admin-radar-text" class="text-[11px] font-extrabold text-slate-800 truncate">چاوەڕوانی شوێنی زیندووی شۆفێر...</span>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" id="focus-driver-btn" onclick="focusOnLiveDriver()" class="hidden bg-cyan-600 hover:bg-cyan-700 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg">
-            بینینی شۆفێر
-          </button>
-          <button type="button" onclick="promptResetAllStops()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold px-2 py-1 rounded-lg">
-            ڕیسێتی ڕۆژانە
-          </button>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- Interactive Leaflet Map -->
-  <div id="map"></div>
-
-  <!-- Floating Map Controls (Left Side) -->
-  <div class="fixed left-3 top-36 z-[999] flex flex-col gap-2">
-    <!-- Add Stop Here (Admin Only) -->
-    <button type="button" id="btn-add-here" onclick="locateSelf(true)" class="hidden w-12 h-12 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 rounded-2xl shadow-lg border border-amber-300 flex-col items-center justify-center transition">
-      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-      <span class="text-[9px] font-extrabold mt-0.5">لێرەم+</span>
-    </button>
-
-    <!-- Switch Map Style (Street / Satellite) -->
-    <button type="button" onclick="toggleTileStyle()" class="w-12 h-12 bg-white hover:bg-slate-50 active:scale-95 text-slate-800 rounded-2xl shadow-lg border border-slate-200 flex flex-col items-center justify-center transition">
-      <svg class="w-5 h-5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-      <span id="tile-style-label" class="text-[9px] font-extrabold mt-0.5">سەتەلایت</span>
-    </button>
-
-    <!-- My GPS Location -->
-    <button type="button" onclick="locateSelf(false)" class="w-12 h-12 bg-white hover:bg-slate-50 active:scale-95 text-slate-800 rounded-2xl shadow-lg border border-slate-200 flex flex-col items-center justify-center transition">
-      <svg class="w-5 h-5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8"/></svg>
-      <span class="text-[9px] font-extrabold mt-0.5">شوێنم</span>
-    </button>
-
-    <!-- Center Daratoo -->
-    <button type="button" onclick="centerOnDaratoo()" class="w-12 h-12 bg-white hover:bg-slate-50 active:scale-95 text-slate-800 rounded-2xl shadow-lg border border-slate-200 flex flex-col items-center justify-center transition">
-      <svg class="w-5 h-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-      <span class="text-[9px] font-extrabold mt-0.5">دارەتوو</span>
-    </button>
+  <div id="fabs">
+    <button type="button" id="btn-add-here" class="fab surface add hidden" onclick="locateSelf(true)" aria-label="زیادکردنی شوێن لێرە" title="لێرەم+"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" class="fab surface" onclick="toggleTileStyle()" aria-label="سەتەلایت یان نەخشە" title="سەتەلایت"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5ZM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></button>
+    <button type="button" class="fab surface" onclick="centerOnDaratoo()" aria-label="دارەتوو" title="دارەتوو"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16 8-2 6-6 2 2-6 6-2Z"/></svg></button>
+    <button type="button" class="fab surface" onclick="locateSelf(false)" aria-label="شوێنی من" title="شوێنم"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   </div>
 
-  <!-- Bottom Drawer: Delivery Stops List -->
-  <section id="bottom-drawer" class="fixed bottom-0 left-0 right-0 z-[1000] bg-white rounded-t-3xl shadow-[0_-10px_30px_rgba(15,23,42,0.14)] border-t border-slate-200 flex flex-col max-h-[76vh]">
-    <!-- Drawer Header Handle -->
-    <div onclick="toggleDrawer()" class="cursor-pointer pt-2.5 pb-3 px-4 flex flex-col items-center">
-      <div class="w-12 h-1.5 bg-slate-300 rounded-full mb-2"></div>
-      <div class="w-full flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="font-extrabold text-slate-900 text-sm">شوێنەکانی دلیڤەری</span>
-          <span id="stops-count-badge" class="bg-blue-100 text-blue-800 text-xs font-extrabold px-2.5 py-0.5 rounded-full">0</span>
-          <span id="done-count-badge" class="bg-emerald-100 text-emerald-800 text-xs font-extrabold px-2.5 py-0.5 rounded-full">0 تەواو</span>
-        </div>
-        <span id="drawer-toggle-label" class="text-xs font-extrabold text-blue-600">کردنەوەی لیست ▲</span>
+  <section id="bottom-drawer" class="sheet surface">
+    <div class="head" onclick="toggleDrawer()">
+      <div class="grab"></div>
+      <div class="row between">
+        <div class="row"><b>شوێنەکان</b><span class="muted"><span id="done-count-badge">0</span> لە <span id="stops-count-badge">0</span> تەواو</span></div>
+        <button type="button" id="drawer-toggle-label" class="link" aria-expanded="false">لیست ▲</button>
       </div>
+      <div class="progress"><i id="progress-fill"></i></div>
     </div>
-
-    <!-- Expandable Drawer Body -->
-    <div id="drawer-body" class="hidden px-4 pb-5 overflow-y-auto flex-1 space-y-3">
-      <!-- Search & Filter -->
-      <div class="space-y-2">
-        <input id="search-input" type="text" oninput="renderStopsList()" placeholder="گەڕان بەدوای ناوی موختەبەر یان کۆڵان..." class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white" />
-
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          <button type="button" onclick="setStatusFilter('all')" data-sfilter="all" class="sfilter-btn bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-xl shrink-0">هەمووی</button>
-          <button type="button" onclick="setStatusFilter('pending')" data-sfilter="pending" class="sfilter-btn bg-slate-100 text-slate-700 text-xs font-bold px-3 py-1.5 rounded-xl shrink-0">⏳ ماوە</button>
-          <button type="button" onclick="setStatusFilter('done')" data-sfilter="done" class="sfilter-btn bg-slate-100 text-slate-700 text-xs font-bold px-3 py-1.5 rounded-xl shrink-0">✅ گەیشتم / وەرگیرا</button>
-        </div>
+    <button type="button" id="next-stop" class="hidden"></button>
+    <div id="drawer-body" class="hidden">
+      <input id="search-input" class="field" type="search" oninput="renderStopsList()" placeholder="گەڕان بەدوای ناو یان کۆڵان..." />
+      <div class="segment">
+        <button type="button" onclick="setStatusFilter('all')" data-sfilter="all" class="sfilter-btn active">هەمووی</button>
+        <button type="button" onclick="setStatusFilter('pending')" data-sfilter="pending" class="sfilter-btn">ماوە</button>
+        <button type="button" onclick="setStatusFilter('done')" data-sfilter="done" class="sfilter-btn">تەواو</button>
       </div>
-
-      <!-- Stops List Container -->
-      <div id="stops-list-container" class="space-y-2.5 pb-3"></div>
+      <div id="stops-list-container"></div>
     </div>
   </section>
 
-  <!-- Admin Password Modal -->
-  <div id="admin-login-modal" class="fixed inset-0 z-[1200] hidden items-center justify-center bg-slate-900/65 backdrop-blur-xs p-4">
-    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-base font-extrabold text-slate-900">چوونەژوورەوەی بەڕێوەبەر</h2>
-        <button type="button" onclick="closeAdminLoginModal()" class="p-2 rounded-xl bg-slate-100 text-slate-600">✕</button>
-      </div>
-      <p class="text-xs text-slate-500 leading-relaxed">کۆدی نهێنی بنووسە بۆ زیادکردن، دەستکاری، یان سڕینەوەی شوێنەکانی دارەتوو:</p>
-      <form onsubmit="submitAdminLogin(event)" class="space-y-3">
-        <input id="admin-pass-input" type="password" dir="ltr" required placeholder="Password" class="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-bold text-center tracking-wider focus:outline-none focus:ring-2 focus:ring-blue-600" />
-        <p id="admin-pass-error" class="hidden text-xs font-bold text-rose-600 text-center">کۆدەکە هەڵەیە، دووبارە هەوڵ بدەرەوە</p>
-        <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold py-3 rounded-xl text-sm shadow-md">کردنەوەی دەسەڵات</button>
+  <section id="stop-card" class="sheet surface hidden"></section>
+
+  <div id="menu-modal" class="overlay ">
+    <div class="panel">
+      <div class="row between"><h2>مێنیو</h2><button type="button" class="close" onclick="closeMenu()" aria-label="داخستن">✕</button></div>
+      <button type="button" class="menu-item" onclick="closeMenu(); openShareModal()"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>ناردنی نەخشە</span></button>
+      <button type="button" class="menu-item" onclick="toggleTheme()"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><span id="theme-label">دۆخی تاریک</span></button>
+      <button type="button" id="menu-reset" class="menu-item hidden" onclick="closeMenu(); promptResetAllStops()"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg><span>ڕیسێتی ڕۆژانە</span></button>
+      <button type="button" id="admin-toggle-btn" class="menu-item" onclick="closeMenu(); handleAdminButtonClick()"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span id="admin-btn-label">چوونەژوورەوەی بەڕێوەبەر</span></button>
+    </div>
+  </div>
+
+  <div id="admin-login-modal" class="overlay middle">
+    <div class="panel">
+      <div class="row between"><h2>چوونەژوورەوەی بەڕێوەبەر</h2><button type="button" class="close" onclick="closeAdminLoginModal()" aria-label="داخستن">✕</button></div>
+      <p class="muted">وشەی نهێنی بنووسە:</p>
+      <form onsubmit="submitAdminLogin(event)">
+        <input id="admin-pass-input" class="field" type="password" dir="ltr" required placeholder="Password" />
+        <p id="admin-pass-error" class="error hidden">کۆدەکە هەڵەیە، دووبارە هەوڵ بدەرەوە</p>
+        <button type="submit" class="btn primary stack">چوونەژوورەوە</button>
       </form>
     </div>
   </div>
 
-  <!-- Add / Edit Stop Modal (Admin Only) -->
-  <div id="stop-modal" class="fixed inset-0 z-[1200] hidden items-end sm:items-center justify-center bg-slate-900/65 backdrop-blur-xs p-0 sm:p-4">
-    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3.5 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-        <h2 id="stop-modal-title" class="text-base font-extrabold text-slate-900">زیادکردنی شوێنی نوێ</h2>
-        <button type="button" onclick="closeStopModal()" class="p-2 rounded-xl bg-slate-100 text-slate-600">✕</button>
-      </div>
-
-      <form onsubmit="saveStopForm(event)" class="space-y-3">
-        <input type="hidden" id="edit-stop-id" />
-        <input type="hidden" id="edit-stop-lat" />
-        <input type="hidden" id="edit-stop-lng" />
-
-        <div class="bg-blue-50 text-blue-900 px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between">
-          <span>پۆتانەکانی GPS:</span>
-          <span id="edit-coords-label" dir="ltr" class="font-mono">36.1435, 44.0345</span>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">ناوی موختەبەر یان شوێن *</label>
-          <input id="edit-stop-name" type="text" required placeholder="نموونە: موختەبەری دارەتوو / نۆرینگەی شیفا" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">جۆری شوێن</label>
-          <div class="grid grid-cols-3 gap-2">
-            <label class="cursor-pointer">
-              <input type="radio" name="stopCategory" value="lab" checked class="peer sr-only" />
-              <div class="peer-checked:ring-2 peer-checked:ring-blue-600 peer-checked:bg-blue-50 border border-slate-200 rounded-xl p-2 text-center text-xs font-extrabold text-slate-700">
-                🔵 موختەبەر
-              </div>
-            </label>
-            <label class="cursor-pointer">
-              <input type="radio" name="stopCategory" value="clinic" class="peer sr-only" />
-              <div class="peer-checked:ring-2 peer-checked:ring-purple-600 peer-checked:bg-purple-50 border border-slate-200 rounded-xl p-2 text-center text-xs font-extrabold text-slate-700">
-                🟣 نۆرینگە
-              </div>
-            </label>
-            <label class="cursor-pointer">
-              <input type="radio" name="stopCategory" value="center" class="peer sr-only" />
-              <div class="peer-checked:ring-2 peer-checked:ring-rose-600 peer-checked:bg-rose-50 border border-slate-200 rounded-xl p-2 text-center text-xs font-extrabold text-slate-700">
-                🔴 سەنتەر
-              </div>
-            </label>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">تێبینی / کۆڵان / ژمارە (ئارەزوومەندانە)</label>
-          <input id="edit-stop-notes" type="text" placeholder="نموونە: نزیک مزگەوتی گەورە - کاتژمێر ٢ سامپڵ ئامادەیە" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
-        </div>
-
-        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold py-3 rounded-xl text-sm shadow-md">
-          پاشەکەوتکردنی شوێن
-        </button>
+  <div id="stop-modal" class="overlay ">
+    <div class="panel">
+      <div class="row between"><h2 id="stop-modal-title">زیادکردنی شوێنی نوێ</h2><button type="button" class="close" onclick="closeStopModal()" aria-label="داخستن">✕</button></div>
+      <form onsubmit="saveStopForm(event)" style="display:flex;flex-direction:column;gap:11px">
+        <input type="hidden" id="edit-stop-id" /><input type="hidden" id="edit-stop-lat" /><input type="hidden" id="edit-stop-lng" />
+        <div class="note row between"><span>GPS:</span><span id="edit-coords-label" dir="ltr"></span></div>
+        <div><label class="title" for="edit-stop-name">ناوی موختەبەر یان شوێن *</label><input id="edit-stop-name" class="field" required placeholder="نموونە: موختەبەری دارەتوو" /></div>
+        <div><label class="title">جۆری شوێن</label><div class="cats"><label><input type="radio" name="stopCategory" value="lab" checked /><span>موختەبەر</span></label><label><input type="radio" name="stopCategory" value="clinic" /><span>نۆرینگە</span></label><label><input type="radio" name="stopCategory" value="center" /><span>سەنتەر</span></label></div></div>
+        <div><label class="title" for="edit-stop-notes">تێبینی / کۆڵان / ژمارە (ئارەزوومەندانە)</label><input id="edit-stop-notes" class="field" placeholder="نموونە: نزیک مزگەوتی گەورە" /></div>
+        <button type="submit" class="btn primary">پاشەکەوتکردنی شوێن</button>
       </form>
     </div>
   </div>
 
-  <!-- Share & Bulletproof Fallback Modal -->
-  <div id="share-modal" class="fixed inset-0 z-[1200] hidden items-end sm:items-center justify-center bg-slate-900/65 backdrop-blur-xs p-0 sm:p-4">
-    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3.5 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-        <div>
-          <h2 class="text-base font-extrabold text-slate-900">ناردنی نەخشە بۆ شۆفێر</h2>
-          <p class="text-[11px] text-slate-500">لینکەکە بنێرە تا شۆفێر شوێنەکان ببینێت و تۆش شوێنی ئەو ببینیت</p>
-        </div>
-        <button type="button" onclick="closeShareModal()" class="p-2 rounded-xl bg-slate-100 text-slate-600">✕</button>
-      </div>
-
-      <!-- One-tap WhatsApp Share -->
-      <button type="button" onclick="shareToWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white font-extrabold py-3 rounded-xl text-sm flex items-center justify-center gap-2 shadow-md">
-        <span>ناردن بۆ واتسئەپ (WhatsApp)</span>
-      </button>
-
-      <!-- Copy Clean Shareable URL -->
-      <button type="button" onclick="copyShareableUrl()" class="w-full bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-extrabold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs">
-        <span>کۆپیکردنی لینکی نەخشە</span>
-      </button>
-
-      <!-- Fallback: Copy Encoded Stops Code -->
-      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
-        <p class="text-[11px] text-slate-600 leading-relaxed">
-          ئەگەر لەناو وێبگەڕی واتسئەپ یان تێلێگرام لینکەکە بە تەواوی نەکرایەوە، باشترە لە <b>Safari</b> یان <b>Chrome</b> بکرێتەوە یان ئەم کۆدە کۆپی بکەیت و لێرە بیلکێنیت:
-        </p>
-        <button type="button" onclick="copyStopsCode()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 rounded-xl text-xs">
-          کۆپی کۆدی شوێنەکان
-        </button>
-
-        <div class="pt-1 border-t border-slate-200 space-y-1.5">
-          <textarea id="paste-code-input" rows="2" placeholder="ئەگەر کۆد یان لینکی شوێنەکانت بۆ هاتووە لێرە بیلکێنە..." class="w-full bg-white border border-slate-300 rounded-xl p-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-          <button type="button" onclick="importPastedCode()" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold py-2 rounded-xl text-xs">
-            کردنەوەی شوێنەکان لە کۆدەکەوە
-          </button>
-        </div>
-      </div>
+  <div id="share-modal" class="overlay ">
+    <div class="panel">
+      <div class="row between"><h2>ناردنی نەخشە بۆ شۆفێر</h2><button type="button" class="close" onclick="closeShareModal()" aria-label="داخستن">✕</button></div>
+      <button type="button" class="btn ok" onclick="shareToWhatsApp()">ناردن بۆ واتسئەپ</button>
+      <button type="button" class="btn primary" onclick="copyShareableUrl()">کۆپیکردنی لینکی نەخشە</button>
+      <p class="muted">ئەگەر لینکەکە لەناو واتسئەپ یان تێلێگرام نەکرایەوە، لە Safari یان Chrome بیکەرەوە، یان کۆدەکە بەکاربهێنە:</p>
+      <button type="button" class="btn soft" onclick="copyStopsCode()">کۆپی کۆدی شوێنەکان</button>
+      <textarea id="paste-code-input" class="field" rows="2" placeholder="کۆد یان لینک لێرە بلکێنە..."></textarea>
+      <button type="button" class="btn soft" onclick="importPastedCode()">کردنەوەی شوێنەکان لە کۆدەکەوە</button>
     </div>
   </div>
 
-  <!-- Custom Confirm Modal (Replaces browser confirm()) -->
-  <div id="confirm-modal" class="fixed inset-0 z-[1300] hidden items-center justify-center bg-slate-900/65 backdrop-blur-xs p-4">
-    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl space-y-4 text-center">
-      <h3 id="confirm-title" class="text-base font-extrabold text-slate-900">دڵنیایت؟</h3>
-      <p id="confirm-message" class="text-xs text-slate-600 leading-relaxed"></p>
-      <div class="flex gap-2">
-        <button type="button" id="confirm-yes-btn" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-2.5 rounded-xl text-xs">بەڵێ</button>
-        <button type="button" onclick="closeConfirmModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2.5 rounded-xl text-xs">پاشگەزبوونەوە</button>
-      </div>
+  <div id="confirm-modal" class="overlay middle" style="z-index:1300">
+    <div class="panel" style="max-width:320px;text-align:center">
+      <h3 id="confirm-title">دڵنیایت؟</h3>
+      <p id="confirm-message"></p>
+      <div class="row"><button type="button" id="confirm-yes-btn" class="btn">بەڵێ</button><button type="button" class="btn soft" onclick="closeConfirmModal()">پاشگەزبوونەوە</button></div>
     </div>
   </div>
 
-  <!-- Hidden textarea for safe clipboard copy across iOS/Android WebViews -->
-  <textarea id="clipboard-buffer" class="fixed -top-96 left-0 opacity-0 pointer-events-none"></textarea>
+  <textarea id="clipboard-buffer"></textarea>
 
   <!-- Main App Logic + Non-blocking Firebase Sync -->
   <script type="module">
@@ -400,9 +276,9 @@
     const ADMIN_SESSION_KEY = "daratoo_admin_unlocked_v2";
 
     const CATEGORY_META = {
-      lab: { label: "موختەبەر", color: "#2563eb", badge: "bg-blue-100 text-blue-800" },
-      clinic: { label: "نۆرینگە", color: "#7c3aed", badge: "bg-purple-100 text-purple-800" },
-      center: { label: "سەنتەر", color: "#e11d48", badge: "bg-rose-100 text-rose-800" }
+      lab: { label: "موختەبەر" },
+      clinic: { label: "نۆرینگە" },
+      center: { label: "سەنتەر" }
     };
 
     // App State
@@ -422,6 +298,8 @@
     let statusFilter = "all";
     let isDrawerOpen = false;
     let confirmCallback = null;
+    let selectedId = null;
+    let sortOrigin = null; // شوێنی من کاتی دوایین ڕیزکردن
 
     // Firebase State
     let db = null;
@@ -495,6 +373,8 @@
 
       // Admin tap on map -> Add new stop
       map.on("click", (e) => {
+        if (selectedId) return closeStopCard();
+        if (isDrawerOpen) return toggleDrawer();
         if (!isAdmin) return;
         openAddStopModal(e.latlng.lat, e.latlng.lng);
       });
@@ -628,8 +508,7 @@
           fbUser = user;
           if (user) {
             firebaseReady = true;
-            badge.textContent = "زیندوو ●";
-            badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+            badge.textContent = "زیندوو";
             subscribeRealtimeStops();
             refreshDriverSubscription();
             sendDriverLocation(true);
@@ -729,8 +608,7 @@
     // 5. Render Markers on Map (Green when completed!)
     function buildPinSvg(stop) {
       const isDone = stop.status === "done";
-      const meta = CATEGORY_META[stop.category] || CATEGORY_META.lab;
-      const fill = isDone ? "#10b981" : meta.color;
+      const fill = isDone ? "#059669" : "#4f46e5";
       const inner = isDone
         ? `<path d="M12 17.5l3.5 3.5 7-7" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`
         : `<circle cx="18" cy="17" r="6" fill="#ffffff"/>`;
@@ -744,8 +622,7 @@
         `,
         className: "",
         iconSize: [36, 46],
-        iconAnchor: [18, 46],
-        popupAnchor: [0, -42]
+        iconAnchor: [18, 46]
       });
     }
 
@@ -754,67 +631,69 @@
       stopMarkers = {};
 
       stops.forEach((stop) => {
-        const meta = CATEGORY_META[stop.category] || CATEGORY_META.lab;
-        const isDone = stop.status === "done";
-        const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`;
-        const wazeUrl = `https://waze.com/ul?ll=${stop.lat}%2C${stop.lng}&navigate=yes`;
-
-        const marker = L.marker([stop.lat, stop.lng], {
-          icon: buildPinSvg(stop)
-        }).addTo(map);
-
-        const adminButtons = isAdmin
-          ? `
-            <div class="flex gap-1.5 pt-1 border-t border-slate-100">
-              <button type="button" onclick="openEditStopModal('${stop.id}')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs py-1.5 rounded-lg">دەستکاری</button>
-              <button type="button" onclick="promptDeleteStop('${stop.id}')" class="flex-1 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs py-1.5 rounded-lg">سڕینەوە</button>
-            </div>
-          `
-          : "";
-
-        const popupHtml = `
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-1.5">
-              <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-md ${meta.badge}">${meta.label}</span>
-              <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-md ${isDone ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">
-                ${isDone ? `✅ وەرگیرا ${stop.completedTime || ""}` : "⏳ ماوە"}
-              </span>
-            </div>
-            <h3 class="font-extrabold text-slate-900 text-sm leading-snug">${escapeHtml(stop.name)}</h3>
-            ${stop.notes ? `<p class="text-xs text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-100">${escapeHtml(stop.notes)}</p>` : ""}
-
-            <div class="flex flex-col gap-1.5 pt-1">
-              <div class="grid grid-cols-2 gap-1.5">
-                <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 hover:bg-blue-700 !text-white font-extrabold text-xs py-2.5 px-2 rounded-xl flex items-center justify-center gap-1 no-underline shadow-xs">
-                  <span>🧭 Google Maps</span>
-                </a>
-                <a href="${wazeUrl}" target="_blank" rel="noopener noreferrer" class="bg-sky-400 hover:bg-sky-500 !text-slate-950 font-extrabold text-xs py-2.5 px-2 rounded-xl flex items-center justify-center gap-1 no-underline shadow-xs">
-                  <span>🚗 Waze</span>
-                </a>
-              </div>
-              <button type="button" onclick="toggleStopCompletion('${stop.id}')" class="w-full ${isDone ? "bg-slate-200 text-slate-800" : "bg-emerald-600 text-white"} font-extrabold text-xs py-2 px-3 rounded-xl">
-                ${isDone ? "گەڕاندنەوە بۆ ماوە" : "✅ گەیشتم / وەرگیرا"}
-              </button>
-              ${adminButtons}
-            </div>
-          </div>
-        `;
-
-        marker.bindPopup(popupHtml);
+        const marker = L.marker([stop.lat, stop.lng], { icon: buildPinSvg(stop), title: stop.name }).addTo(map);
+        marker.on("click", () => selectStop(stop.id));
         stopMarkers[stop.id] = marker;
       });
 
       const doneCount = stops.filter((s) => s.status === "done").length;
       document.getElementById("stops-count-badge").textContent = stops.length;
-      document.getElementById("done-count-badge").textContent = `${doneCount} تەواو`;
+      document.getElementById("done-count-badge").textContent = doneCount;
+      document.getElementById("progress-fill").style.width = stops.length ? `${(doneCount / stops.length) * 100}%` : "0";
+      renderStopCard();
     }
 
-    // 6. Render Bottom List (One-Tap Google Maps Directions + Completion Toggle)
+    // 6. List (nearest first) + Selected Stop Card
+    function metersBetween(a, b) {
+      const rad = Math.PI / 180;
+      const h = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +
+        Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
+      return 12742000 * Math.asin(Math.sqrt(h));
+    }
+
+    // دووری بە هێڵی ڕاست
+    function distanceLabel(stop) {
+      if (!lastFix) return "";
+      const m = metersBetween(lastFix, stop);
+      return m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} مەتر` : `${(m / 1000).toFixed(1)} کم`;
+    }
+
+    // ماوەکان لە سەرەوە، نزیکترین یەکەم
+    function sortStops(list) {
+      return [...list].sort((a, b) =>
+        (a.status === "done") - (b.status === "done") ||
+        (lastFix ? metersBetween(lastFix, a) - metersBetween(lastFix, b) : 0));
+    }
+
+    const CHECK_ICON = `<svg class="ic" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
+    const PIN_ICON = `<svg class="ic" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
+
+    function stopRow(stop, caption) {
+      const meta = CATEGORY_META[stop.category] || CATEGORY_META.lab;
+      const isDone = stop.status === "done";
+      const sub = caption || [meta.label, isDone ? `وەرگیرا ${stop.completedTime || ""}` : stop.notes].filter(Boolean).join(" • ");
+      return `
+        <span class="badge">${isDone ? CHECK_ICON : PIN_ICON}</span>
+        <span class="grow"><span class="name">${escapeHtml(stop.name)}</span><small>${escapeHtml(sub)}</small></span>
+        <span class="dist">${distanceLabel(stop)}</span>`;
+    }
+
+    function renderNextStop() {
+      const el = document.getElementById("next-stop");
+      const next = sortStops(stops.filter((s) => s.status !== "done"))[0];
+      el.classList.toggle("hidden", !next || isDrawerOpen);
+      if (!next) return;
+      el.innerHTML = stopRow(next, lastFix ? "نزیکترین شوێن" : "شوێنی داهاتوو");
+      el.onclick = () => focusStopOnMap(next.id);
+    }
+
     window.renderStopsList = function () {
       const container = document.getElementById("stops-list-container");
       const query = document.getElementById("search-input").value.trim().toLowerCase();
+      sortOrigin = lastFix;
+      renderNextStop();
 
-      const filtered = stops.filter((s) => {
+      const filtered = sortStops(stops.filter((s) => {
         const matchStatus =
           statusFilter === "all" ||
           (statusFilter === "done" && s.status === "done") ||
@@ -824,76 +703,71 @@
           s.name.toLowerCase().includes(query) ||
           (s.notes && s.notes.toLowerCase().includes(query));
         return matchStatus && matchQuery;
-      });
+      }));
 
       if (filtered.length === 0) {
         container.innerHTML = `
-          <div class="text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-            <p class="text-sm font-extrabold text-slate-700">هیچ شوێنێک نەدۆزرایەوە</p>
-            <p class="text-xs text-slate-500 mt-1">${isAdmin ? "پەنجە بنێ بە نەخشەکە بۆ زیادکردنی شوێن" : "چاوەڕوانی شوێنەکانی بەڕێوەبەر بە"}</p>
-          </div>
-        `;
+          <div class="empty">
+            <p><b>هیچ شوێنێک نەدۆزرایەوە</b></p>
+            <p class="muted">${isAdmin ? "پەنجە بنێ بە نەخشەکە بۆ زیادکردنی شوێن" : "چاوەڕوانی شوێنەکانی بەڕێوەبەر بە"}</p>
+          </div>`;
         return;
       }
 
       container.innerHTML = filtered
-        .map((stop) => {
-          const meta = CATEGORY_META[stop.category] || CATEGORY_META.lab;
-          const isDone = stop.status === "done";
-          const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`;
-          const wazeUrl = `https://waze.com/ul?ll=${stop.lat}%2C${stop.lng}&navigate=yes`;
-
-          return `
-            <div class="rounded-2xl border ${isDone ? "bg-emerald-50/70 border-emerald-200" : "bg-slate-50 border-slate-200"} p-3 space-y-2.5">
-              <div class="flex items-start justify-between gap-2">
-                <div onclick="focusStopOnMap('${stop.id}')" class="cursor-pointer flex-1 min-w-0">
-                  <div class="flex items-center gap-1.5 mb-1">
-                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${isDone ? "#10b981" : meta.color}"></span>
-                    <span class="text-[11px] font-bold text-slate-500">${meta.label}</span>
-                    ${isDone ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">✅ وەرگیرا ${stop.completedTime || ""}</span>` : ""}
-                  </div>
-                  <h4 class="font-extrabold text-slate-900 text-sm leading-snug ${isDone ? "line-through opacity-75" : ""}">${escapeHtml(stop.name)}</h4>
-                  ${stop.notes ? `<p class="text-xs text-slate-600 mt-0.5">${escapeHtml(stop.notes)}</p>` : ""}
-                </div>
-
-                ${
-                  isAdmin
-                    ? `
-                  <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" onclick="openEditStopModal('${stop.id}')" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700">دەستکاری</button>
-                    <button type="button" onclick="promptDeleteStop('${stop.id}')" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-rose-600">سڕینەوە</button>
-                  </div>
-                `
-                    : ""
-                }
-              </div>
-
-              <!-- One-Tap Actions -->
-              <div class="grid grid-cols-2 gap-2">
-                <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 hover:bg-blue-700 active:scale-98 !text-white font-extrabold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 no-underline shadow-xs">
-                  <span>🧭 Google Maps</span>
-                </a>
-                <a href="${wazeUrl}" target="_blank" rel="noopener noreferrer" class="bg-sky-400 hover:bg-sky-500 active:scale-98 !text-slate-950 font-extrabold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 no-underline shadow-xs">
-                  <span>🚗 Waze</span>
-                </a>
-                <button type="button" onclick="toggleStopCompletion('${stop.id}')" class="col-span-2 px-3 py-2.5 rounded-xl text-xs font-extrabold ${isDone ? "bg-slate-200 text-slate-800" : "bg-emerald-600 hover:bg-emerald-700 text-white"} active:scale-98">
-                  ${isDone ? "ماوە" : "✅ گەیشتم / وەرگیرا"}
-                </button>
-              </div>
-            </div>
-          `;
-        })
+        .map((stop) => `<button type="button" class="item ${stop.status === "done" ? "done" : ""}" onclick="focusStopOnMap('${stop.id}')">${stopRow(stop)}</button>`)
         .join("");
+    };
+
+    function renderStopCard() {
+      const card = document.getElementById("stop-card");
+      const stop = stops.find((s) => s.id === selectedId);
+      document.getElementById("bottom-drawer").classList.toggle("hidden", !!stop);
+      card.classList.toggle("hidden", !stop);
+      if (!stop) {
+        selectedId = null;
+        return;
+      }
+      const meta = CATEGORY_META[stop.category] || CATEGORY_META.lab;
+      const isDone = stop.status === "done";
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`;
+      const wazeUrl = `https://waze.com/ul?ll=${stop.lat}%2C${stop.lng}&navigate=yes`;
+      const info = [meta.label, distanceLabel(stop), isDone ? `✅ وەرگیرا ${stop.completedTime || ""}` : "ماوە"].filter(Boolean).join(" • ");
+
+      card.innerHTML = `
+        <div class="grab"></div>
+        <div class="row between" style="align-items:flex-start">
+          <div class="grow"><h2>${escapeHtml(stop.name)}</h2><p class="muted">${info}</p></div>
+          <button type="button" class="close" onclick="closeStopCard()" aria-label="داخستن">✕</button>
+        </div>
+        ${stop.notes ? `<p class="note">${escapeHtml(stop.notes)}</p>` : ""}
+        <div class="grid2">
+          <a class="btn primary" href="${gmapsUrl}" target="_blank" rel="noopener noreferrer">Google Maps</a>
+          <a class="btn waze" href="${wazeUrl}" target="_blank" rel="noopener noreferrer">Waze</a>
+        </div>
+        <button type="button" class="btn ${isDone ? "soft stack" : "ok"}" onclick="toggleStopCompletion('${stop.id}')">${isDone ? "گەڕاندنەوە بۆ ماوە" : "✅ گەیشتم / وەرگیرا"}</button>
+        ${isAdmin ? `<div class="grid2">
+          <button type="button" class="btn soft" onclick="openEditStopModal('${stop.id}')">دەستکاری</button>
+          <button type="button" class="btn danger" onclick="promptDeleteStop('${stop.id}')">سڕینەوە</button>
+        </div>` : ""}`;
+    }
+
+    function selectStop(id) {
+      selectedId = id;
+      renderStopCard();
+    }
+
+    window.closeStopCard = function () {
+      selectedId = null;
+      renderStopCard();
     };
 
     window.focusStopOnMap = function (id) {
       const stop = stops.find((s) => s.id === id);
       if (!stop) return;
       if (isDrawerOpen) toggleDrawer();
+      selectStop(id);
       map.flyTo([stop.lat, stop.lng], 17, { duration: 0.7 });
-      setTimeout(() => {
-        if (stopMarkers[id]) stopMarkers[id].openPopup();
-      }, 750);
     };
 
     // 7. Toggle Completion Status ("گەیشتم / وەرگیرا")
@@ -930,18 +804,12 @@
     let wakeLock = null;
     let gpsRetryTimer = null;
 
+    // ئاساییە = تەنها خاڵێکی ڕەنگاوڕەنگ؛ پەیام تەنها کاتی کێشە
     function setGpsStatus(kind, message, showButton) {
-      const c = kind === "ok" ? "emerald" : kind === "wait" ? "cyan" : "amber";
-      const classes = {
-        emerald: ["bg-emerald-50 border-emerald-200", "bg-emerald-600", "text-emerald-950"],
-        cyan: ["bg-cyan-50 border-cyan-200", "bg-cyan-600 animate-ping", "text-cyan-950"],
-        amber: ["bg-amber-50 border-amber-200", "bg-amber-500", "text-amber-950"]
-      }[c];
-      document.getElementById("driver-gps-box").className = `flex items-center justify-between gap-2 border px-3 py-2 rounded-xl ${classes[0]}`;
-      document.getElementById("driver-gps-dot").className = `w-2.5 h-2.5 rounded-full shrink-0 ${classes[1]}`;
-      const text = document.getElementById("driver-gps-text");
-      text.className = `text-[11px] font-extrabold leading-relaxed ${classes[2]}`;
-      text.textContent = message;
+      document.getElementById("driver-gps-dot").className = `dot ${kind}`;
+      document.getElementById("driver-gps-dot").title = message;
+      document.getElementById("driver-gps-box").classList.toggle("hidden", kind !== "warn");
+      document.getElementById("driver-gps-text").textContent = message;
       document.getElementById("manual-gps-btn").classList.toggle("hidden", !showButton);
     }
 
@@ -983,6 +851,10 @@
       if (lastFix && fix.accuracy > 100 && fix.accuracy > lastFix.accuracy * 2 && fix.time - lastFix.time < 20000) return;
       lastFix = fix;
       drawSelf(fix);
+      if (!sortOrigin || metersBetween(sortOrigin, fix) > 25) {
+        renderStopsList();
+        renderStopCard();
+      }
       if (!isAdmin) {
         const weak = fix.accuracy > 60;
         setGpsStatus(weak ? "warn" : "ok", `${weak ? "وردی لاوازە، بچۆ شوێنی کراوە" : "شوێنت دۆزرایەوە"} (±${fix.accuracy}m)${firebaseReady ? " • زیندوو دەنێردرێت" : ""}`, false);
@@ -1083,7 +955,7 @@
           map.removeLayer(driverMarker);
           driverMarker = null;
         }
-        dot.className = "w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0";
+        dot.className = "dot";
         text.textContent = FIREBASE_CONFIG ? "شۆفێر هێشتا لینکەکەی نەکردووەتەوە" : "بینینی زیندوو ناچالاکە (Firebase دانەنراوە)";
         focusBtn.classList.add("hidden");
         return;
@@ -1091,21 +963,15 @@
 
       const stale = Date.now() - (liveDriverData.updatedAt || 0) > 90000;
       const seen = escapeHtml(liveDriverData.updatedTime || "");
-      dot.className = `w-2.5 h-2.5 rounded-full shrink-0 ${stale ? "bg-amber-500" : "bg-emerald-500 animate-ping"}`;
+      dot.className = `dot ${stale ? "warn" : "ok"}`;
       text.textContent = `${stale ? "دوایین جار بینرا" : "شۆفێر لەسەر هێڵە"} • ${liveDriverData.updatedTime || ""} (±${liveDriverData.accuracy || 10}m)`;
       focusBtn.classList.remove("hidden");
 
       const iconHtml = `
-        <div class="courier-marker-box">
-          <div class="courier-pulse-ring"></div>
-          <div class="relative z-10 w-10 h-10 rounded-full bg-slate-900 text-cyan-300 border-2 border-cyan-400 flex items-center justify-center shadow-xl">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>
-          </div>
-          <span class="relative z-10 mt-1 bg-slate-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow">
-            شوێنی شۆفێر (${seen})
-          </span>
-        </div>
-      `;
+        <div class="courier">
+          <div class="core"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg></div>
+          <em>شۆفێر ${seen}</em>
+        </div>`;
 
       const icon = L.divIcon({
         html: iconHtml,
@@ -1132,30 +998,11 @@
 
     // 10. Admin Authentication & Role Interface
     function applyRoleInterface() {
-      const btn = document.getElementById("admin-toggle-btn");
-      const label = document.getElementById("admin-btn-label");
-      const subtitle = document.getElementById("role-subtitle");
-      const driverBar = document.getElementById("driver-gps-bar");
-      const adminBar = document.getElementById("admin-live-bar");
-      const addHereBtn = document.getElementById("btn-add-here");
-
-      if (isAdmin) {
-        btn.className = "bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold px-2.5 py-2 rounded-xl flex items-center gap-1 shadow-xs transition";
-        label.textContent = "قوفڵدان";
-        subtitle.textContent = "دۆخی بەڕێوەبەر • پەنجە بنێ بە نەخشە بۆ زیادکردن";
-        driverBar.classList.add("hidden");
-        adminBar.classList.remove("hidden");
-        addHereBtn.classList.remove("hidden");
-        addHereBtn.classList.add("flex");
-      } else {
-        btn.className = "bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold px-2.5 py-2 rounded-xl flex items-center gap-1 shadow-xs transition";
-        label.textContent = "بەڕێوەبەر";
-        subtitle.textContent = "دۆخی شۆفێر • کلیک لە هەر شوێنێک بکە بۆ ڕێگا";
-        driverBar.classList.remove("hidden");
-        adminBar.classList.add("hidden");
-        addHereBtn.classList.add("hidden");
-        addHereBtn.classList.remove("flex");
-      }
+      document.getElementById("admin-btn-label").textContent = isAdmin ? "قوفڵدانی بەشی بەڕێوەبەر" : "چوونەژوورەوەی بەڕێوەبەر";
+      document.getElementById("role-subtitle").textContent = isAdmin ? "بەڕێوەبەر" : "شۆفێر";
+      if (isAdmin) setGpsStatus("", "", false);
+      document.getElementById("driver-gps-bar").classList.toggle("hidden", isAdmin);
+      ["admin-live-bar", "btn-add-here", "menu-reset"].forEach((id) => document.getElementById(id).classList.toggle("hidden", !isAdmin));
 
       renderMarkers();
       renderStopsList();
@@ -1179,7 +1026,6 @@
         document.getElementById("admin-pass-input").value = "";
         document.getElementById("admin-pass-error").classList.add("hidden");
         const modal = document.getElementById("admin-login-modal");
-        modal.classList.remove("hidden");
         modal.classList.add("flex");
         setTimeout(() => document.getElementById("admin-pass-input").focus(), 100);
       }
@@ -1187,7 +1033,6 @@
 
     window.closeAdminLoginModal = function () {
       const modal = document.getElementById("admin-login-modal");
-      modal.classList.add("hidden");
       modal.classList.remove("flex");
     };
 
@@ -1229,7 +1074,6 @@
       document.querySelector('input[name="stopCategory"][value="lab"]').checked = true;
 
       const modal = document.getElementById("stop-modal");
-      modal.classList.remove("hidden");
       modal.classList.add("flex");
       setTimeout(() => document.getElementById("edit-stop-name").focus(), 100);
     };
@@ -1251,13 +1095,11 @@
       if (radio) radio.checked = true;
 
       const modal = document.getElementById("stop-modal");
-      modal.classList.remove("hidden");
       modal.classList.add("flex");
     };
 
     window.closeStopModal = function () {
       const modal = document.getElementById("stop-modal");
-      modal.classList.add("hidden");
       modal.classList.remove("flex");
     };
 
@@ -1346,13 +1188,11 @@
 
     window.openShareModal = function () {
       const modal = document.getElementById("share-modal");
-      modal.classList.remove("hidden");
       modal.classList.add("flex");
     };
 
     window.closeShareModal = function () {
       const modal = document.getElementById("share-modal");
-      modal.classList.add("hidden");
       modal.classList.remove("flex");
     };
 
@@ -1405,19 +1245,32 @@
     };
 
     // 13. Map & UI Helper Controls
+    window.openMenu = () => { updateThemeLabel(); document.getElementById("menu-modal").classList.add("flex"); };
+    window.closeMenu = () => document.getElementById("menu-modal").classList.remove("flex");
+
+    function updateThemeLabel() {
+      document.getElementById("theme-label").textContent = document.documentElement.dataset.theme === "dark" ? "دۆخی ڕووناک" : "دۆخی تاریک";
+    }
+
+    window.toggleTheme = function () {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("daratoo_theme", next); } catch (_) {}
+      updateThemeLabel();
+    };
+
     window.toggleTileStyle = function () {
-      const label = document.getElementById("tile-style-label");
       if (currentTileMode === "street") {
         currentTileMode = "satellite";
         if (map.hasLayer(osmLayer)) map.removeLayer(osmLayer);
         if (map.hasLayer(cartoLayer)) map.removeLayer(cartoLayer);
         satLayer.addTo(map);
-        label.textContent = "نەخشە";
+        document.getElementById("map").classList.remove("street");
       } else {
         currentTileMode = "street";
         if (map.hasLayer(satLayer)) map.removeLayer(satLayer);
         osmLayer.addTo(map);
-        label.textContent = "سەتەلایت";
+        document.getElementById("map").classList.add("street");
       }
     };
 
@@ -1464,26 +1317,17 @@
 
     window.toggleDrawer = function () {
       isDrawerOpen = !isDrawerOpen;
-      const body = document.getElementById("drawer-body");
+      document.getElementById("drawer-body").classList.toggle("hidden", !isDrawerOpen);
       const label = document.getElementById("drawer-toggle-label");
-      if (isDrawerOpen) {
-        body.classList.remove("hidden");
-        label.textContent = "داخستنی لیست ▼";
-      } else {
-        body.classList.add("hidden");
-        label.textContent = "کردنەوەی لیست ▲";
-      }
+      label.textContent = isDrawerOpen ? "داخستن ▼" : "لیست ▲";
+      label.setAttribute("aria-expanded", String(isDrawerOpen));
+      document.getElementById("fabs").classList.toggle("hidden", isDrawerOpen);
+      renderNextStop();
     };
 
     window.setStatusFilter = function (filter) {
       statusFilter = filter;
-      document.querySelectorAll(".sfilter-btn").forEach((btn) => {
-        if (btn.dataset.sfilter === filter) {
-          btn.className = "sfilter-btn bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-xl shrink-0";
-        } else {
-          btn.className = "sfilter-btn bg-slate-100 text-slate-700 text-xs font-bold px-3 py-1.5 rounded-xl shrink-0";
-        }
-      });
+      document.querySelectorAll(".sfilter-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.sfilter === filter));
       renderStopsList();
     };
 
@@ -1492,14 +1336,12 @@
       document.getElementById("confirm-message").textContent = message;
       confirmCallback = onYes;
       const modal = document.getElementById("confirm-modal");
-      modal.classList.remove("hidden");
       modal.classList.add("flex");
     }
 
     window.closeConfirmModal = function () {
       confirmCallback = null;
       const modal = document.getElementById("confirm-modal");
-      modal.classList.add("hidden");
       modal.classList.remove("flex");
     };
 
@@ -1527,11 +1369,9 @@
       const el = document.getElementById("toast");
       document.getElementById("toast-msg").textContent = msg;
       el.classList.remove("hidden");
-      el.classList.add("flex");
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         el.classList.add("hidden");
-        el.classList.remove("flex");
       }, 3000);
     }
 
