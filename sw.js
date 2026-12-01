@@ -1,10 +1,10 @@
-const APP = "delivery-app-v2";
+const APP = "delivery-app-v3";
 const TILES = "delivery-tiles-v1";
 const MAX_TILES = 600;
 const LOCAL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 const CORS_LIBS = ["https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"];
 const LIB_HOSTS = ["unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com", "www.gstatic.com"];
-const TILE_HOSTS = /(tile\.openstreetmap\.org|basemaps\.cartocdn\.com|server\.arcgisonline\.com)$/;
+const TILE_HOSTS = /(tile\.openstreetmap\.org|tiles\.openfreemap\.org|server\.arcgisonline\.com)$/;
 
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
@@ -42,7 +42,8 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  const isTile = TILE_HOSTS.test(url.hostname);
+  // لە OpenFreeMap تەنها پارچەکان کاش دەکرێن، نەک فایلی ستایل
+  const isTile = TILE_HOSTS.test(url.hostname) && (url.hostname !== "tiles.openfreemap.org" || url.pathname.endsWith(".pbf"));
   if (!isTile && !LIB_HOSTS.includes(url.hostname)) return;
 
   // کتێبخانە و ئەو پارچە نەخشانەی پێشتر بینراون: سەرەتا کاش
